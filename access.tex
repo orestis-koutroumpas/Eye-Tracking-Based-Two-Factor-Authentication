@@ -1,0 +1,1421 @@
+\documentclass{ieeeaccess}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{gensymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{threeparttable}
+\usepackage{url}
+\usepackage{bm}
+\usepackage{dblfloatfix}
+
+\makeatletter
+\AtBeginDocument{\DeclareMathVersion{bold}
+\SetSymbolFont{operators}{bold}{T1}{times}{b}{n}
+\SetSymbolFont{NewLetters}{bold}{T1}{times}{b}{it}
+\SetMathAlphabet{\mathrm}{bold}{T1}{times}{b}{n}
+\SetMathAlphabet{\mathit}{bold}{T1}{times}{b}{it}
+\SetMathAlphabet{\mathbf}{bold}{T1}{times}{b}{n}
+\SetMathAlphabet{\mathtt}{bold}{OT1}{pcr}{b}{n}
+\SetSymbolFont{symbols}{bold}{OMS}{cmsy}{b}{n}
+\renewcommand\boldmath{\@nomath\boldmath\mathversion{bold}}}
+\makeatother
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+%Your document starts from here ___________________________________________________
+\begin{document}
+\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
+\doi{}
+
+\title{Eye-Tracking-Based Two-Factor Authentication with Limited Training Data: A Single-Subject Feasibility Study}
+\author{
+  \uppercase{Orestis Koutroumpas}\authorrefmark{1}
+  \uppercase{Christos A. Fidas}\authorrefmark{2,3}
+}
+
+\address[1]{Department of Electrical and Computer Engineering, 
+University of Patras, Patras, Greece}
+\address[2]{Interactive Technologies Laboratory, Department of Electrical and Computer Engineering, University of Patras, 26504 Patras, Greece}
+\address[3]{Neuroengineering and Brain–Computer Interfaces Research Infrastructure, University of Patras, 26504 Patras, Greece}
+
+\tfootnote{This work was conducted as part of a diploma thesis at the University of Patras.}
+
+
+\markboth
+{Koutroumpas and Fidas: Eye-Tracking-Based Two-Factor Authentication}
+{Koutroumpas and Fidas: Eye-Tracking-Based Two-Factor Authentication}
+
+\corresp{Corresponding author: Orestis Koutroumpas (e-mail: up1084062@ac.upatras.gr).}
+
+
+\begin{abstract}
+This paper investigates eye movements and physiological eye characteristics as an implicit, 
+complementary layer for password-based authentication. Knowledge-based credentials verify 
+only that the correct secret was entered, not who entered it, so a compromised credential 
+grants access to anyone who holds it. We examine whether the gaze behavior produced while 
+typing a credential can distinguish the enrolled user from impostors who possess that same 
+credential — a transparent second factor requiring no additional user action. Because the 
+proposed verifier is trained per user from that user’s own enrollment data, the study is 
+conducted as a single-subject feasibility evaluation: eye-tracking data were collected with 
+a 200 Hz wearable tracker from one genuine user and 18 impostors entering a single fixed 
+credential, yielding 238 sessions described by 113 statistical gaze, ocular, and blink features. 
+Four classical classifiers (Logistic Regression, Linear SVM, RBF SVM, and Random Forest) were 
+evaluated over 100 seeded splits with impostor identities held out subject-independently. 
+Under a 70\% split, all models separated the enrolled user from unseen impostors with very 
+low error (mean EER 0.89–2.52\%, AUC > 99.6\%). As training data was reduced, the RBF SVM 
+degraded most gracefully, reaching a mean EER of 4.22\% [3.74–4.69] with only 15\% of the data 
+(about 17 enrollment sessions), while the linear models roughly doubled in error. These results 
+indicate that gaze dynamics during credential entry carry discriminative, person-specific 
+information for the evaluated user, supporting the feasibility of eye tracking as a complementary 
+authentication factor; validation across multiple enrolled users remains necessary before 
+population-level conclusions can be drawn.
+\end{abstract}
+
+\begin{keywords}
+Biometrics, Eye Tracking, Human-Computer Interaction, Machine Learning, Security, Two-Factor Authentication.
+\end{keywords}
+
+\titlepgskip=-21pt
+
+\maketitle
+
+\section{Introduction}
+\label{sec:introduction}
+
+\PARstart{E}{nsuring} secure access to digital systems is a critical challenge in modern computing, 
+requiring effective mechanisms to prevent unauthorized access and protect the confidentiality, 
+integrity, and availability of data \cite{kumar2017continuousauthenticationusingoneclass, 
+Harezlak2025EyeMovementBiometrics}. Authentication plays a central role in this context, as it is 
+the process of verifying the identity of a user, device, or system before granting access to protected 
+resources \cite{GonzalezManzano2019}. While identification determines who the user is, authentication 
+confirms the validity of the claimed identity \cite{harezlak2021biometric}.
+
+Authentication mechanisms are commonly categorized into three factors: (i) knowledge-based methods 
+(something the user knows), such as passwords or PINs; (ii) possession-based methods (something the 
+user has), such as ID cards or security tokens; and (iii) biometric methods (something the user is), 
+based on physiological or behavioral characteristics \cite{Peisert2013PrinciplesAuthentication, Alrawili2024BiometricSurvey}. 
+The combination of multiple factors, known as multi-factor authentication (MFA), significantly enhances 
+security by reducing the likelihood of unauthorized access \cite{Alyousif2022MFA}. MFA is widely adopted 
+in real-world applications, including automated teller machines (ATMs) and online services, where 
+users must combine credentials with device-based or one-time verification mechanisms \cite{Khamis2017GTmoPass}.
+
+Despite their widespread use, traditional authentication methods exhibit significant limitations 
+\cite{ibrahimogu_2025_17191813}. Knowledge-based approaches are particularly vulnerable to attacks 
+such as shoulder surfing and phishing, where adversaries can observe or deceive users into revealing 
+their credentials \cite{Eiband2017, KaurJain2025PhishingSurvey}. Additionally, human memory constraints 
+often lead users to select weak or reusable passwords, further increasing susceptibility to 
+compromise \cite{Abdrabou2022YourEyesTell}. Possession-based methods also introduce risks, as tokens 
+or devices may be lost, stolen or duplicated, enabling unauthorized access \cite{stallings2018effective, Khamis2017GTmoPass}.
+
+To address these limitations, biometric authentication has gained increasing attention as a more 
+robust alternative \cite{Unar2014Review}. Biometrics rely on unique physiological or behavioral 
+traits, making them inherently more resistant to spoofing compared to traditional methods 
+\cite{Tagawa2019PersonalAuthentication, Raju2022Iris}. Physiological biometrics, such as fingerprints 
+\cite{Seong2026MultiParamatericFingerprint}, facial features \cite{Chinwe2019FaceGeometry}, and iris patterns 
+\cite{Raju2022Iris}, are tied to static physical characteristics and are therefore always present and 
+require no active user participation. However, this permanence also introduces vulnerability: 
+fingerprints can be lifted from surfaces, facial recognition systems can be deceived by high-quality 
+photographs, and voice patterns can be synthesized by modern audio software \cite{Song2016EyeVeri}. 
+Although liveness detection and anti-spoofing countermeasures have been proposed \cite{Hadid2015Spoofing}, 
+they represent an additional engineering burden and remain an active area of research. Critically, 
+since physiological traits cannot be changed, a single successful breach permanently compromises 
+the user's biometric credential.
+
+Behavioral biometrics, by contrast, capture dynamic human characteristics such as keystroke dynamics 
+\cite{Desta2026TypingPatterns}, 
+voice \cite{ShahBhole2025FutureVoiceAuthentication}, 
+gait \cite{Kapil2026BeyondFace}, 
+and eye movements \cite{Raju2026EmbeddingReliability}. 
+These traits are harder to replicate precisely because they reflect an individual's unique motor 
+patterns and cognitive processes, which naturally vary over time and are difficult to observe in 
+full detail. Nevertheless, methods that require explicit interaction with an authentication 
+device remain vulnerable to shoulder-surfing, where an attacker observes the user's 
+actions directly to infer or reproduce their credentials \cite{Song2016EyeVeri}.
+
+Among behavioral biometrics, eye movements present a particularly promising modality. They are 
+driven by complex cognitive and perceptual processes, making them difficult to imitate 
+\cite{Komogortsev2015Liveness, ibrahimogu_2025_17191813}. Furthermore, eye tracking 
+enables unobtrusive and continuous authentication, allowing systems to verify user identity 
+without requiring explicit interaction 
+\cite{Kinnunen2010TaskIndependent, grandhi2025evaluatinglongtermviabilityeyetracking}. These properties make 
+eye movement biometrics especially suitable for enhancing traditional authentication systems.
+
+However, no single biometric modality is universally reliable. Biometric systems may suffer from noise, 
+intra-user variability, and limited accessibility across populations \cite{Unar2014Review, SarhanMultimodal2017}. 
+Individual gaze pattern variability further compounds these limitations, alongside inherent 
+security-usability-accessibility trade-offs \cite{Komogortsev2015Liveness}. Biometric traits also cannot 
+be easily revoked if compromised, unlike passwords \cite{Stokkenes2016BiometricSmartphones}, and modern systems 
+face growing threats from presentation attacks, synthetic data generation, and adversarial machine learning 
+techniques \cite{Hadid2015Spoofing, Ebrahimpour2022}. Furthermore, the continuous collection of biometric data 
+raises significant privacy concerns, particularly regarding the potential 
+inference of sensitive cognitive and health information \cite{Katsini2020Role}.
+
+This work investigates the integration of eye movement features into traditional password-based 
+authentication as an additional behavioral biometric layer, forming a two-factor scheme 
+that pairs a knowledge factor (the password) with a biometric factor (the user’s gaze dynamics during entry). 
+Rather than replacing existing credential-based mechanisms, the proposed approach augments 
+them, enabling implicit verification of the user during the authentication process itself. 
+Specifically, it explores whether gaze patterns elicited during password entry can reliably 
+distinguish a legitimate user from impostors who possess valid credentials — a realistic 
+and underexplored threat scenario. As the verifier is enrolled per user, this work evaluates 
+the approach for a single enrolled identity as a feasibility study. Crucially, the approach is 
+evaluated under deliberately limited enrollment data, reflecting the scarce per-user samples 
+available in a real deployment.
+
+The remainder of this paper is structured as follows. 
+Section~\ref{sec:related} reviews related work on biometric authentication and eye tracking-based systems. 
+Section~\ref{sec:motivation} outlines the motivation and main contributions of this work. 
+Section~\ref{sec:methodology} describes the experimental setup, feature extraction pipeline, and classification methodology. 
+Section~\ref{sec:results} presents and discusses the experimental results. 
+Finally, Section~\ref{sec:conclusion} concludes the paper and outlines directions for future work.
+
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Biometric Authentication Systems}
+
+Biometric authentication refers to the use of measurable physiological or behavioral characteristics 
+to verify an individual's identity \cite{Albalawi2022}. Compared to traditional authentication mechanisms, 
+such as knowledge-based (e.g., passwords and PINs) and possession-based methods (e.g., tokens and smart cards), 
+biometric approaches provide enhanced security, as they are inherently more difficult to replicate, share, 
+or steal \cite{Unar2014Review, Harezlak2025EyeMovementBiometrics}.
+
+A typical biometric system operates in two main phases: \textit{enrollment} and \textit{verification} \cite{Dargan2020Survey}. During 
+enrollment, a user’s biometric data are captured and transformed into a reference template. During verification, 
+newly acquired biometric data are compared against the stored template to determine whether a match exists 
+\cite{Jain2011IntroductionBiometrics}. This process can be formulated as a binary classification problem, 
+where each authentication attempt is classified as either \textit{genuine} or \textit{impostor} based on a 
+similarity score and a predefined decision threshold \cite{Hong2021PerformanceEM}.
+
+The performance of biometric systems is commonly evaluated using metrics such as False Acceptance Rate (FAR), 
+False Rejection Rate (FRR), and Equal Error Rate (EER) \cite{Unar2014Review}. FAR measures the likelihood of 
+incorrectly accepting an impostor, while FRR quantifies the rejection of legitimate users. EER is defined as 
+the point on the Receiver Operating Characteristic (ROC) curve where the False Rejection Rate (FRR) 
+equals the False Acceptance Rate (FAR) \cite{ibrahimogu_2025_17191813}. 
+A lower EER indicates better overall authentication performance.
+
+\subsection{Eye Movement Biometrics}
+
+Eye movements contain rich information about an individual and have been shown to correlate with 
+biometric identity, cognitive processes, gender, age, personality traits, and neurological or 
+psychological conditions \cite{kroger2020gaze}. The two principal components of eye movement 
+behavior are \textit{fixations}---periods during which the gaze remains relatively stable to 
+allow visual processing, typically lasting 100--600~ms \cite{hessels2018confused}---and 
+\textit{saccades}, which are rapid, ballistic shifts between fixation points, reaching 
+velocities of 300--500\degree/s and lasting 10--120~ms \cite{Rayner2009}. Additional movements 
+as smooth pursuit, vergence, and vestibulo-ocular responses may also be relevant in certain contexts 
+\cite{Holmqvist2011EyeTrackingGuide}, though fixations and saccades remain the most widely studied 
+due to their ubiquity and discriminative characteristics \cite{martinezconde2013fixational}. 
+Because oculomotor behavior is tightly coupled with both perception and cognition, it is difficult 
+to consciously control or imitate, making it a promising behavioral biometric modality \cite{Lohr2026GazeAuthentication}.
+
+Eye movement biometrics (EMB) have emerged as a promising behavioral biometric modality for both user identification 
+\cite{Jaeger2020DeepEyedentification, Makowski2021DeepEyedentificationLive, harezlak2021biometric} and authentication 
+\cite{Lohr_2022_EyeKnowYou, LohrKomogortsev2022EyeKnowYouToo, Odya2023UserAuthEyeMovement, Raju2024SignalNoiseEyeTracking, RajuKomogortsev2025EyeMovementBiometricsVR} 
+that leverages the unique characteristics of human gaze behavior \cite{Jia2018Biometric}. Unlike physiological 
+biometrics---such as fingerprints or facial features---which are static and often vulnerable to spoofing or replay attacks, 
+EMB captures dynamic, time-dependent characteristics that naturally emerge during visual activity \cite{rigas2016biometric}.
+These properties make eye movements particularly suitable for authentication scenarios where strong 
+impersonation resistance and reliable continuous verification are key requirements \cite{Raju2026EmbeddingReliability}.
+
+Eye movements are generated through the interaction of the oculomotor system and higher-level cognitive 
+functions such as attention and perception \cite{rigas2016biometric}. This dual nature results in highly 
+distinctive patterns that are difficult to imitate, providing inherent resistance to spoofing attacks 
+\cite{LohrKomogortsev2022EyeKnowYouToo, Lohr2026GazeAuthentication}. Furthermore, eye tracking enables 
+unobtrusive and continuous authentication, as data can be collected during normal user interaction 
+without requiring explicit input \cite{grandhi2025evaluatinglongtermviabilityeyetracking}. Eye movement 
+data can also be collected seamlessly and remotely using modern eye-tracking devices, requiring no explicit 
+effort from the user beyond normal interaction with the system \cite{Kinnunen2010TaskIndependent}, and 
+eye movements can easily be paired with other modalities such as mouse dynamics in a multi-modal biometric system 
+\cite{kasprowski2018fusion}. Recent advances in eye-tracking hardware, including integration into virtual 
+and augmented reality devices, have further increased the feasibility of deploying EMB in real-world 
+applications \cite{grandhi2025evaluatinglongtermviabilityeyetracking}. However, challenges remain in 
+terms of robustness, scalability, and generalization across users and tasks \cite{LohrKomogortsev2022EyeKnowYouToo}.
+
+Research in eye tracking-based authentication dates back to the early 2000s, driven by the increasing 
+availability of affordable eye-tracking hardware. The foundational work of Kasprowski and Ober 
+\cite{kasprowski2004eye} first demonstrated that gaze patterns elicited by controlled stimuli could serve 
+as a reliable biometric signal. From this starting point, the field expanded considerably, with subsequent 
+studies investigating a broad range of visual stimuli, feature extraction strategies, and classification 
+methods---from simple frequency-based features and classical classifiers, to spatial gaze representations 
+and deep learning architectures---each contributing to progressively stronger authentication performance. 
+The following subsections review these developments in turn.
+
+\subsubsection{Visual Stimuli}
+
+The choice of visual stimuli plays a critical role in eye movement biometrics, as it directly influences the elicited 
+gaze behavior. Visual stimuli are designed to generate specific eye movement behaviors, such as fixations, saccades, 
+and scan paths, which carry person-specific information. Early approaches relied on simple stimuli, such as jumping 
+dots, to generate controlled saccadic movements \cite{kasprowski2004eye}, enabling the analysis of fundamental saccadic 
+characteristics and the establishment of baseline authentication performance. While effective for isolating basic 
+oculomotor responses, such stimuli suppress natural cognitive processing, leading to the loss of brain-related 
+information and, consequently, to a reduction in available biometric signal \cite{Dhingra2013EyeMovementAuth}.
+
+As research progressed, more complex and ecologically valid visual inputs were introduced. These can be broadly 
+organized into two primary categories: \textit{continuous} and \textit{controlled} stimuli \cite{Katsini2020Role}. 
+Continuous stimuli are relatively unobtrusive; they authenticate users by recognizing unique gaze patterns 
+elicited during everyday activities, such as reading emails or browsing the web \cite{Zhang2018ContinuousAuth}. 
+This approach integrates seamlessly into routine tasks, leaving users largely unaware of the authentication process. 
+Controlled stimuli, by contrast, take a more direct approach: users are explicitly presented with specific visual 
+content and their gaze responses are deliberately analyzed, making them fully conscious of the authentication process.
+
+Controlled stimuli can be further subdivided into \textit{static} and \textit{dynamic} types. 
+Static stimuli encompass non-moving visuals, including specific texts \cite{bednarik2005eye, george2016score} 
+and stationary images \cite{nugrahaningsih2014pupil, RIGAS2012786}, and have been employed in a 
+range of authentication systems  \cite{bednarik2005eye, nugrahaningsih2014pupil, Holland2011, RIGAS2012786}. 
+Dynamic stimuli involve motion-based visual tasks, such as tracking a moving object \cite{Porta2022Observation} 
+or watching a video \cite{Kinnunen2010TaskIndependent} and interactive paradigms such as PIN entry 
+\cite{Cantoni2018GazePIN} or connected-dot patterns \cite{darwish2013biometric}.
+
+Prior research has established informative relationships between stimulus type and authentication accuracy. 
+The performance of static stimuli is closely tied to their complexity \cite{Song2016EyeVeri}, 
+while dynamic stimuli---which often entail goal-oriented tasks such as visual search---tend to yield 
+superior user identification accuracy \cite{Katsini2020Role}. Text-reading tasks, for instance, 
+trigger characteristic fixation durations and saccadic behaviors that exhibit meaningful inter-individual 
+variability, while face images and natural scene videos generate richer gaze patterns, thereby enhancing 
+biometric distinctiveness \cite{Holland2011, ibrahimogu_2025_17191813}. However, dynamic stimuli are not 
+without limitations. The human eye requires a reaction time of 100--200~ms to discern changes \cite{kasprowski2004eye}, 
+which significantly constrains the applicability of fast-paced dynamic presentations: if stimuli change too 
+rapidly within a constrained time frame, the eye's adaptability may be insufficient, rendering the authentication 
+process ineffective.
+
+These findings collectively suggest two key design principles for stimulus selection: (1) greater stimulus 
+complexity correlates with enhanced biometric performance; and (2) goal-oriented tasks, such as visual search, 
+tend to improve authentication accuracy. Building on these principles, this work proposes capturing eye 
+movement data during the act of typing credentials, and using it to strengthen traditional password-based 
+authentication. Typing is both visually demanding and goal-directed, conditions that prior research consistently 
+links to stronger biometric performance. The gaze patterns produced during this process are therefore expected 
+to be highly person-specific, making credential typing a practical and effective stimulus for adding an 
+implicit biometric layer to conventional password entry.
+
+\subsubsection{Feature Extraction Methods}
+
+Feature extraction methods for eye movement biometrics can be broadly categorized into three groups: 
+frequency-based, statistical-based, and spatial-based approaches \cite{Odya2023UserAuthEyeMovement}.
+
+\textbf{Frequency-based methods} represent the earliest approach applied in the field of eye movement 
+biometrics \cite{kasprowski2004eye}. The core idea is to analyze eye movement signals in the frequency 
+domain for the horizontal and vertical components separately \cite{Yin2022EffectiveGazeAuth}. 
+The pioneering work of Kasprowski and Ober \cite{kasprowski2004eye} demonstrated the feasibility of this 
+approach, employing cepstral features. Subsequent studies \cite{Kasprowski2005VotingClassifiers} refined 
+feature extraction using Principal Component Analysis, while Bednarik et al. \cite{bednarik2005eye} 
+explored both static and dynamic eye features, reporting 90\% accuracy for static characteristics but 
+considerably lower performance for dynamic measures (50\%). Despite their early adoption, frequency-based 
+methods face notable limitations, including sensitivity to noise from eye blinks and recording devices, 
+as well as the requirement for stable recordings and carefully controlled visual stimuli \cite{Yin2022EffectiveGazeAuth}. 
+These constraints motivated the shift toward statistical approaches, which offer greater flexibility across 
+different stimuli and recording conditions.
+
+\textbf{Statistical-based methods} segment eye movement recordings into fixations and saccades, 
+subsequently extracting descriptive metrics such as fixation duration, saccade velocity, and 
+spatial-temporal patterns \cite{Yin2022EffectiveGazeAuth, Andersson2017EyeMovement}. While widely adopted, 
+these methods require large amounts of data to produce stable feature distributions \cite{Yin2022EffectiveGazeAuth}. 
+Early work by Kinnunen et al. \cite{Kinnunen2010TaskIndependent} modeled gaze features with Gaussian Mixture 
+Models across different visual stimuli, demonstrating cross-task consistency of eye-movement patterns, 
+though achieving a relatively high EER of 30\%. Zhang and Juhola \cite{zhang2017biometrics} later extracted 
+statistical features from saccadic dynamics under a jumping-dot stimulus, evaluating MLP, RBFN, SVM, and LDA 
+classifiers and achieving verification accuracies between 63\% and 85\%, with FAR and FRR ranging from 
+26.9\% -- 46.5\% and 24.5\% -- 41.2\% respectively. Cantoni et al. \cite{Cantoni2018GazePIN} took a different 
+direction by focusing on mobile authentication during PIN entry, extracting features from fixations, saccades, 
+and pupil size, with Random Forest achieving close to 95\% verification accuracy. Building on richer feature 
+sets, Harezlak et al. \cite{harezlak2021biometric} collected data from 24 participants following a jumping-dot 
+stimulus at 1000 Hz, extracting 23 dynamic features including velocity and acceleration, with Random Forest 
+again yielding the best results at 72\% and 79\% across two sessions. Al Zaidawi et al. 
+\cite{AlZaidawi2022ExtensiveStudy} further expanded the feature space by incorporating higher-order signal 
+derivatives, blink characteristics, and event-level spatial measures across four datasets, training separate 
+RBFNs for fixation-, saccade-, and blink-based features and achieving identification accuracies between 78\% 
+and 93\%. More recently, Odya et al. \cite{Odya2023UserAuthEyeMovement} investigated authentication in a 
+banking interface scenario, where XGBoost significantly outperformed SVM, achieving EERs of 6.76\%--8\% 
+compared to 16.21\%--18.78\%, demonstrating the growing effectiveness of ensemble methods.
+
+\textbf{Spatial-based methods} represent eye-movement data in two-dimensional space through constructs such 
+as density maps and trajectory maps, enabling the extraction of spatial distribution patterns of gaze behavior 
+\cite{Yin2022EffectiveGazeAuth}. Rigas and Komogortsev \cite{Rigas2014ProbSpatialProj} proposed a 
+probabilistic framework based on Fixation Density Maps (FDMs) to capture spatial fixation distributions as 
+biometric signatures, achieving an EER of 10.8\% and a Rank-1 identification rate of 51\% on a dataset of 
+200 participants. Li et al. \cite{Li2018BiometricTexture} introduced a complementary texture-based 
+representation using Gabor Wavelet Transform features extracted from image-like gaze trajectory maps, 
+reporting a verification EER of 0.89\% and an identification EER of 30.96\% in visual search tasks. 
+Yin et al. \cite{Yin2022EffectiveGazeAuth} further advanced spatial modeling by combining fixation 
+distances, directional changes, and saccade distributions into spatiotemporal features, with their Mutual 
+Information metric outperforming alternative approaches across datasets. Despite their intuitive 
+representation, spatial-based methods suffer from the overlapping nature of fixations and saccades in the 
+same spatial domain, which can cause interference and partial information loss \cite{Yin2022EffectiveGazeAuth}. 
+Overall, their effectiveness remains highly dependent on stimulus design and the ability to preserve 
+discriminative spatial information without overlap, with results ranging from very low verification errors 
+(0.89\%) to moderate identification performance.
+
+\subsubsection{Classification Methods}
+\label{subsubsec:classification_methods}
+
+A wide range of classification methods have been employed in the literature for eye-movement-based biometric 
+recognition, spanning from traditional machine learning to more advanced deep learning approaches. Early 
+studies primarily relied on classical classifiers such as kNN, SVM, Naïve Bayes, and Decision Trees. 
+Kasprowski and Ober~\cite{kasprowski2004eye} reported that kNN achieved the best performance among those 
+evaluated, with a FAR of 1.48\% and FRR of 22.59\%, while Bednarik et al.~\cite{bednarik2005eye} similarly 
+employed kNN and achieved up to 90\% accuracy for static eye features, with lower performance (50\%) 
+observed for dynamic features.
+
+As the field matured, probabilistic and ensemble methods were introduced to better capture user-specific 
+patterns. Kinnunen et al.~\cite{Kinnunen2010TaskIndependent} applied Gaussian Mixture Models, obtaining an 
+EER of 30\%, while Holland and Komogortsev~\cite{Holland2011} used statistical feature fusion, achieving an 
+EER of 27\%. Subsequent works explored broader classifier combinations: Nugrahaningsih et 
+al.~\cite{nugrahaningsih2014pupil} demonstrated that SVM achieved 71.87\% identification accuracy and nearly 
+97\% verification accuracy, Cantoni et al.~\cite{Cantoni2018GazePIN} reported close to 95\% verification 
+accuracy using Random Forest, and Zhang and Juhola~\cite{zhang2017biometrics} evaluated MLP, RBFN, SVM, and 
+LDA, achieving verification accuracies between 63\% and 85\%.
+
+More advanced ensemble techniques further improved robustness. George et al.~\cite{george2016score} utilized 
+Gaussian RBF networks to achieve accuracies between 80\% and 90\%, and Harezlak et 
+al.~\cite{harezlak2021biometric} showed Random Forest outperforming other classifiers at 72\% and 79\%. 
+Gradient boosting methods pushed performance further, with Odya et al.~\cite{Odya2023UserAuthEyeMovement} 
+reporting XGBoost EERs of 6.76\%--8\%, significantly outperforming SVM (16.21\%--18.78\%). Feature fusion 
+and hybrid representations, such as those by Bayat et al.~\cite{Bayat2018EnhancingUserIdentification}, 
+achieved identification accuracy as high as 98.43\%.
+
+In recent years, deep learning methods have attracted increasing attention due to their ability to learn 
+discriminative features directly from raw gaze data, largely surpassing the performance of traditional 
+approaches. Jia et al.~\cite{Jia2018Biometric} applied RNNs to model temporal dynamics, achieving a Rank-1 
+identification rate of 96.3\% and an EER of 0.85\%. Makowski 
+et al.~\cite{Makowski2020MicroMovements, Makowski2021DeepEyedentificationLive} explored convolutional and hybrid 
+deep architectures for capturing micro- and macro-movements, reporting EER values decreasing from 10.87\% to 
+3.84\% as input sequence length increased. Lohr et al.~\cite{LohrKomogortsev2022EyeKnowYouToo} employed a 
+DenseNet model on text-based stimuli for 59 participants, reporting EERs between 0.5\% and 10\%, while Wang 
+et al.~\cite{Wang2021LSTM} used bidirectional LSTM networks on reading data from 84 participants, achieving 
+86.5\% Rank-1 accuracy and a 19.4\% EER.
+ 
+More recent work has extended deep learning-based EMB to virtual reality settings, leveraging large-scale 
+longitudinal datasets. Raju et al.~\cite{RajuKomogortsev2025EyeMovementBiometricsVR} applied the 
+state-of-the-art EKYT DenseNet architecture~\cite{LohrKomogortsev2022EyeKnowYouToo} to the GazeBaseVR 
+dataset~\cite{lohr2023gazebasevr}, achieving a short-term EER of 1.92\%, thereby establishing a strong 
+baseline for VR-based eye movement authentication. Grandhi and Samet~\cite{grandhi2025evaluatinglongtermviabilityeyetracking} 
+further evaluated Transformer Encoder, DenseNet, and XGBoost architectures on the same dataset for continuous authentication 
+in VR, reporting short-term identification accuracy exceeding 97\%. However, their study also revealed a critical 
+longitudinal limitation: when evaluated on data collected 26 months later, accuracy dropped to as low as 
+1.78\% for some tasks, underscoring that temporal variability in gaze behavior poses a fundamental challenge 
+to the long-term viability of deep learning-based systems. Addressing the complementary limitation of 
+single-modality performance, Lohr et al.~\cite{Lohr2025Ocular} proposed a multimodal ocular authentication 
+system fusing eye movements with periocular images within a calibration-free pipeline, again employing the 
+EKYT architecture for the gaze component. The multimodal system consistently outperformed all unimodal 
+baselines, achieving a best-case EER of 0.05\% and an FRR of 0.22\% at a low FAR threshold, demonstrating 
+that modality fusion can yield near-perfect authentication accuracy under favorable conditions.
+
+Overall, the literature demonstrates a clear progression from classical machine learning classifiers to 
+sophisticated ensemble and deep learning techniques, with the latter offering substantial improvements in 
+accuracy and robustness. Critically, however, these gains come with important caveats: deep learning 
+methods depend heavily on large-scale training data and high-quality, high-frequency eye-tracking hardware, 
+and their performance degrades significantly under longitudinal conditions or when data is scarce. These 
+constraints motivate the present work's focus on classical and ensemble classifiers, which offer stronger 
+generalization under low-data regimes while remaining computationally tractable for real-world deployment.
+
+\subsection{Summary and Research Gap}
+\label{subsec:summary_research_gap}
+
+\begin{table*}[!t]
+\caption{Eye movement biometrics authentication systems}
+\label{tab:authentication_systems}
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Reference} & \textbf{Participants} & \textbf{Stimulus} & \textbf{Classifier} & \textbf{FAR [\%]} & \textbf{FRR [\%]} & \textbf{EER [\%]} \\
+\midrule
+
+Kinnunen et al.~\cite{Kinnunen2010TaskIndependent} & 17 & Video & Gaussian Mixture Model & -- & -- & 30.0 \\
+\midrule
+
+Rigas \& Komogortsev~\cite{Rigas2014ProbSpatialProj} & 200 & Video & Similarity Measures & -- & -- & 10.8 \\
+\midrule
+
+\multirow{4}{*}{Zhang \& Juhola~\cite{zhang2017biometrics}} & \multirow{4}{*}{109} & \multirow{4}{*}{Jumping dot}
+  & Multilayer Perceptron             & 26.9 & 41.2 & -- \\
+  &  &  & Radial Basis Function Network & 34.0 & 24.5 & -- \\
+  &  &  & Linear Support Vector Machine & 46.5 & 38.5 & -- \\
+  &  &  & Linear Discriminant Analysis  & 46.5 & 30.0 & -- \\
+\midrule
+
+\multirow{4}{*}{Cantoni et al.~\cite{Cantoni2018GazePIN}} & \multirow{4}{*}{45} & \multirow{4}{*}{PIN entry}
+  & Na\"{i}ve Bayes        & 10.72 & 8.24 & -- \\
+  &  &  & Random Forest                 & 12.48 & 7.14 & -- \\
+  &  &  & Neural Network     &  6.35 & 4.55 & -- \\
+  &  &  & AdaBoost                      &  6.14 & 4.10 & -- \\
+\midrule
+
+Li et al.~\cite{Li2018BiometricTexture} & 58 & Search task & Support Vector Machine & -- & -- & 0.89 \\
+\midrule
+
+Jia et al.~\cite{Jia2018Biometric} & 32 & Image & Recurrent Neural Network & -- & -- & 0.85 \\
+\midrule
+
+\multirow{4}{*}{Porta et al.~\cite{Porta2022Observation}} & \multirow{4}{*}{44} & \multirow{4}{*}{Moving objects}
+  & Support Vector Machine            & -- & -- & 12.46 \\
+  &  &  & Nu-Support Vector Machine     & -- & -- & 14.17 \\
+  &  &  & Random Forest                 & -- & -- &  9.53 \\
+  &  &  & Multilayer Perceptron         & -- & -- & 14.60 \\
+\midrule
+
+Lohr et al.~\cite{Lohr_2022_EyeKnowYou} & 59 & Reading & Exp.\ Dilated CNN (EKYT v1) & -- & -- & 14.20 \\
+\midrule
+
+Lohr et al.~\cite{LohrKomogortsev2022EyeKnowYouToo} & 59 & Reading & DenseNet CNN (EKYT) & -- & -- & 5.66 \\
+\midrule
+
+\multirow{2}{*}{Odya et al.~\cite{Odya2023UserAuthEyeMovement}} & \multirow{2}{*}{39} & \multirow{2}{*}{Jumping dot}
+  & Support Vector Machine            &  8.72 & 12.82 & 17.27 \\
+  &  &  & XGBoost                       &  8.21 & 10.26 &  6.76 \\
+\midrule
+
+Yin et al.~\cite{Yin2022EffectiveGazeAuth} & 32 & Reading & Convolutional Neural Network & -- & -- & 5.25 \\
+\midrule
+
+Raju et al.~\cite{RajuKomogortsev2025EyeMovementBiometricsVR} & 407 & Multiple VR tasks & DenseNet CNN (EKYT) & -- & -- & 1.92 \\
+\midrule
+
+Lohr et al.~\cite{Lohr2025Ocular} & 9{,}202 & Multiple VR tasks & DenseNet CNN + Periocular fusion & 0.002 & 0.22 & 0.05 \\
+
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Overall, existing research demonstrates that eye movement biometrics provide a promising 
+and non-intrusive approach to user authentication. A wide range of stimuli, feature 
+extraction techniques, and machine learning models have been explored, achieving encouraging 
+results under controlled conditions. As summarized in Table~\ref{tab:authentication_systems}, 
+the strongest authentication performance has been reported by systems employing sophisticated 
+deep learning architectures---such as CNNs, DenseNets, and RNNs---trained on datasets 
+spanning from tens to thousands of participants (ranging from 32 to over 9,000), conditions 
+that are rarely replicable outside a laboratory setting. Furthermore, while the surveyed 
+works employ a variety of visual stimuli, the majority relies on relatively simple or 
+passive inputs such as jumping dots, videos, or reading tasks. Only a small subset 
+\cite{Cantoni2018GazePIN, darwish2013biometric} adopts cognitively demanding, goal-directed 
+stimuli---such as PIN entry or pattern tracing---that more closely resemble the kind of 
+interactive tasks encountered in real authentication workflows. Such artificial stimuli are 
+purpose-designed to elicit specific oculomotor responses but are impractical in real-world 
+authentication contexts, where the visual input is determined by the application itself 
+rather than a controlled experimental setup. This dependency significantly limits the 
+ecological validity of existing approaches, and the potential of complex, credential-like 
+stimuli for eliciting discriminative gaze behavior remains largely underexplored.
+
+The limited ecological validity discussed above is the first of three gaps that motivate this work. 
+Second, the existing literature predominantly frames eye movement biometrics as a standalone 
+identification or verification modality, evaluated independently of any underlying authentication 
+mechanism. Relatively few works have examined its integration with traditional credential-based 
+systems, such as password or PIN entry, as a complementary and transparent security layer 
+operating within a realistic threat scenario.
+
+Third, a critical limitation concerns data availability. 
+The vast majority of existing studies assume access to substantial amounts of labeled 
+training data across all classes of the classification problem, collected under controlled 
+laboratory conditions. However, this assumption is fundamentally at odds with real-world 
+deployment constraints. In practice, acquiring large volumes of authentication samples 
+from all required classes is often operationally infeasible, as it demands significant 
+time, user effort, and coordinated data collection sessions that are difficult to sustain 
+in deployed systems. As a consequence, authentication systems trained on abundant data 
+may exhibit inflated performance estimates that do not transfer to real-world conditions, 
+where the available data per class is inherently limited. This gap between experimental 
+assumptions and operational reality represents a significant barrier to the practical 
+deployment of eye movement-based authentication systems, and remains insufficiently 
+addressed in the existing literature.
+
+
+\section{Motivation and Contribution}
+\label{sec:motivation}
+
+Traditional authentication mechanisms based on usernames and passwords remain the dominant approach for 
+access control in modern digital systems \cite{Chihi2025VisualCryptoPasswords}. However, such knowledge-based 
+methods suffer from well-documented vulnerabilities, including credential theft, phishing, and 
+password reuse \cite{Alrawili2024BiometricSurvey}. A fundamental limitation of these systems is that they 
+verify only the correctness of the provided credentials, without confirming whether the entity supplying 
+them is the legitimate user. As a result, once credentials are compromised, systems become highly 
+susceptible to impersonation attacks.
+
+To address these limitations, recent research has increasingly explored behavioral biometrics as a 
+complementary security layer \cite{Unar2014Review}. Behavioral traits---such as keystroke dynamics, 
+mouse movements, and eye movements---are shaped by neuromuscular and cognitive processes, producing 
+distinctive patterns that are difficult to replicate intentionally. Among these modalities, eye movement 
+biometrics offer particular advantages: strong individuality, inherent resistance to spoofing, and the 
+ability to be captured unobtrusively during natural user interaction 
+\cite{Kinnunen2010TaskIndependent, grandhi2025evaluatinglongtermviabilityeyetracking}. Crucially, because 
+oculomotor behavior is tightly coupled with cognition and perception, it cannot be consciously imitated 
+even by an attacker who possesses valid credentials \cite{Lohr2026GazeAuthentication}.
+
+As established in Section~\ref{subsec:summary_research_gap}, three gaps limit the practical deployment 
+of eye-movement biometrics: reliance on artificial stimuli, evaluation as a standalone modality 
+rather than as a layer over credential entry, and dependence on large enrollment datasets. 
+This section motivates how the proposed approach targets all three and states the resulting 
+contributions and research questions.
+
+The proposed system augments standard username--password authentication with a gaze-based behavioral 
+verification layer that operates transparently during the login process itself: as the user types 
+their credentials, eye movement and physiological signals are captured and analyzed. Even if the 
+supplied credentials are correct, access is granted only if the measured oculomotor signature is 
+consistent with the enrolled genuine user; otherwise, the system denies access, detecting the 
+impostor without requiring any additional user action. The act of credential typing serves as 
+the authentication stimulus---it is both visually demanding and goal-directed, conditions that 
+prior research consistently links to stronger biometric discriminability \cite{Katsini2020Role, ibrahimogu_2025_17191813}
+---making it a practical and ecologically valid alternative to artificial enrollment tasks. Critically, 
+the system is designed and evaluated under severely limited training data conditions, approximating 
+the constraints of a real deployed authentication system.
+
+The study is deliberately scoped as a single-subject (single-credential) feasibility evaluation: 
+it characterizes one instance of the proposed per-user verifier rather than estimating performance 
+across a population of enrolled users.
+The main contributions of this work are as follows:
+\begin{enumerate}
+    \item An eye movement-augmented authentication framework that operates transparently during 
+    credential entry, requiring no dedicated enrollment stimulus or additional user effort beyond the 
+    existing login procedure, and capable of denying access to credential-aware impostors whose 
+    oculomotor behavior does not match the genuine user's profile.
+
+    \item A systematic evaluation of the proposed verifier under severely limited training data — 
+    using as few as \textit{17} enrollment sessions from the genuine user and \textit{14} sessions from two impostors — 
+    demonstrating that, for the enrolled user, reliable impostor detection is achievable under enrollment-scarce conditions, 
+    with a mean Equal Error Rate of \textit{4.22\%}.
+  
+    \item A comparative analysis of machine learning classifiers for gaze-based impostor detection 
+    under low-data regimes, providing evidence that classical methods offer strong results when per-class 
+    sample counts are minimal.
+\end{enumerate}
+
+
+\section{Methods}
+\label{sec:methodology}
+
+This work follows an experimental research methodology to evaluate the effectiveness of eye movement 
+biometrics as an additional authentication factor in traditional password-based systems. The study is designed 
+to simulate a realistic threat scenario in which an adversary has obtained valid user credentials but 
+lacks the behavioral and physiological characteristics of the genuine user. 
+
+Specifically, the proposed approach addresses the case where a genuine user's credentials have been 
+compromised and are subsequently exploited by an impostor attempting unauthorized access. Unlike 
+traditional authentication systems, which would grant access solely based on correct credential 
+submission, this study investigates whether such impostors can be reliably detected by analyzing 
+discrepancies in eye movement patterns and physiological ocular features recorded during the 
+credential entry process.
+
+To systematically guide this investigation, the study is structured around a set of research 
+questions that align with its overall aims and objectives. These questions are designed to 
+evaluate both the security and usability aspects of the proposed authentication system.
+The research questions are the following:
+
+\textbf{(RQ1)} How few enrollment sessions are sufficient to train a reliable eye-tracking-based authentication model?
+
+\textbf{(RQ2)} Can the system successfully deny access when correct credentials are used?
+
+\textbf{(RQ3)} Can the system accept genuine login attempts at a low false-rejection rate, ensuring usability?
+
+\subsection{Experimental Framework}
+
+\subsubsection{Experimental Equipment}
+
+To capture the eye-tracking data, the Neon eye tracker (Pupil Labs) was used, providing gaze 
+data at a sampling rate of 200 Hz. The authentication device was a standard laptop with 
+a 15.6-inch display and a physical keyboard, running a web-based authentication interface developed 
+for this study. The Neon is a head-worn (wearable) tracker; it was mounted on the participant like a 
+pair of glasses, allowing unobtrusive data collection during credential entry.
+
+\subsubsection{Participants}
+
+A total of 19 individuals participated in the study (ages ranging from 19 to 28 years; $M = 23.05$, $SD = 1.85$, 
+female = 3, male = 16). The participants, predominantly undergraduate students or individuals affiliated with 
+our university campus, were recruited through email invitations and word-of-mouth communication.
+Prior experience with eye-tracking technology was limited: 78.9\% reported no prior experience and 
+21.1\% indicated moderate familiarity. Regarding vision correction, 26.3\% wore contact lenses while 
+the remaining 73.7\% reported normal vision. Six participants (31.6\%) completed the experiment on 
+their own laptops; the remainder used the researcher's device.
+
+\subsubsection{Experimental procedure}
+
+For all experiments we adhered to the University's human research protocols to ensure privacy and confidentiality. 
+Prior to each experiment, participants were informed that their participation was entirely voluntary, about the 
+experiment's hypothesis and procedure, and provided informed consent for the collection, storage, and public release 
+of de-identified eye-tracking data. Participants were also informed of their right to withdraw from the study at any 
+time and to have their data deleted without penalty or loss of benefits. The experiments were conducted in a quiet 
+lab room with only the researchers present. Data collection was conducted over two weeks.
+
+An experimental protocol was designed to collect eye-tracking data during a controlled authentication task. 
+Participants were asked to log into a web-based interface using predefined credentials while their eye 
+movements were recorded using the Neon Eye Tracker operating at 200~Hz.
+
+The subjects were divided into two categories. In particular, the first participant acted as the "genuine user", 
+while the others acted as the "impostors" of the system.
+
+The credentials used throughout the experiment were fixed and identical for all participants:
+\begin{itemize}
+    \item \textit{Username}: \texttt{EyeTracking2025}
+    \item \textit{Password}: \texttt{aP\$nF-kc0!vLr\%?}
+\end{itemize}
+
+The credentials were designed to simulate a realistic username and password combination.
+From the genuine user perspective, the credentials were known in advance. For the impostor role, 
+participants were provided with a written note containing the credentials, placed below the laptop device 
+as shown in Fig.~\ref{fig:experimental_setup}. To avoid introducing gaze variability caused by 
+memorization effort, eye tracking data on this note were excluded from subsequent analysis to retain only 
+task-relevant gaze behavior.
+
+\Figure[h!](topskip=0pt, botskip=0pt, midskip=0pt)[height=7cm, keepaspectratio]{images/setup.jpg}
+{Experimental setup: the laptop running the web-based login interface, with the credential note placed 
+below the device (gaze on the note was excluded from analysis).\label{fig:experimental_setup}}
+
+To improve ecological validity, participants were encouraged to use their own laptops whenever possible. When this 
+was not feasible, a short familiarization task was completed on the researcher's laptop to reduce 
+confounding effects from unfamiliar keyboard layouts. All sessions were conducted in a controlled 
+laboratory environment with constant lighting conditions. To mitigate fatigue effects, participants 
+were given a rest period of approximately 1--2 minutes between consecutive authentication attempts.
+
+Each impostor completed 7 recording sessions, yielding 126 attempted recordings, of which 119 were 
+retained after discarding 7 due to data loss during post-processing. The genuine user also completed 
+119 valid sessions, resulting in a total dataset of 238 valid authentication attempts.
+A participant is shown in Fig.~\ref{fig:subject} during a recording session.
+
+\Figure[h!](topskip=0pt, botskip=0pt, midskip=0pt)[height=6cm, keepaspectratio, angle=-90]{images/subject_2.jpg}
+{A participant performing the credential-entry task while wearing the head-mounted Neon eye tracker.\label{fig:subject}}
+
+\subsection{Methodology}
+
+To address the research questions, the study is structured around two complementary 
+experimental approaches that differ in the amount of data available during 
+training.
+
+\textbf{SETTING A.}
+The first approach evaluates the proposed 
+framework under standard data availability conditions, adopting a 70\%/30\% train-test split. 
+The training set comprises sessions from a fixed proportion of impostor participants and 
+70\% of the genuine user's sessions, while the remaining impostor participants and genuine 
+sessions form the held-out test set. This approach serves as a baseline, establishing the 
+upper bound of achievable authentication performance when a reasonable amount of enrollment 
+data is available.
+
+\textbf{SETTING B.}
+The second approach simulates the constraints 
+of a real-world deployed authentication system, where enrollment data is inherently scarce. 
+The training fraction is progressively reduced from 70\% down to 10\%, evaluating model 
+performance at each step to identify the minimum amount of enrollment data required to 
+maintain reliable authentication. At each training fraction of 30\% or below, Gaussian noise augmentation 
+is applied to the training set to stabilize model fitting under severely limited sample 
+counts. This approach directly addresses the practical deployment challenge of building 
+reliable eye movement-based authentication with minimal user enrollment effort, and 
+constitutes the primary contribution of the experimental evaluation.
+
+The following subsections detail the pipeline underpinning both approaches, 
+covering the data preprocessing procedure, feature extraction and the machine learning 
+methodology applied to evaluate authentication performance under each data regime.
+
+\subsubsection{Data Preprocessing}
+
+Raw eye-tracking recordings were exported and processed prior to analysis. 
+Fixations and saccades were segmented using the NeonNet machine learning algorithm (Pupil Labs), which provides 
+a comprehensive real-time ocular signal stack including gaze point, blinks, pupil diameter, eye orientation and 
+position, and eyelid aperture. This event-detection algorithm is designed for reliability and robustness across 
+diverse conditions.
+
+A spatial filter was applied to exclude gaze samples directed at the credential note in the impostor condition. 
+The credential-note region was defined as gaze samples with a vertical position (gaze y coordinate) below the 
+60th percentile of all gaze y values and below 850 pixels. This threshold-based approach ensured consistent 
+region definition across participants while excluding the majority of 
+gaze directed at the lower portion of the screen where credentials were typically displayed. The resulting dataset 
+reflects authentic authentication behavior rather than artifact-driven gaze patterns.
+
+\subsubsection{Feature Extraction}
+
+Meaningful features were extracted from the preprocessed data using a statistical approach. 
+For each continuous signal, five aggregate statistics were computed: Median, Skewness, Kurtosis, 
+Coefficient of Variation (CV) and Median Absolute Deviation (MAD). These statistics were chosen 
+over conventional measures (mean, standard deviation, max, min) because they are robust to the outliers and 
+artifacts inherent in eye-tracking data—particularly tracking losses and blinks—while simultaneously 
+capturing distributional shape (skewness, kurtosis) that characterizes authentication behavior patterns. 
+Features were grouped into four categories:
+
+\begin{itemize}
+    \item \textbf{Fixation features:} Duration, dispersion, spatial transitions, and region-based 
+    attention (fixations ratio and total dwell time on screen vs.\ keyboard regions).
+    \item \textbf{Saccade features:} Rate, amplitude, velocity, duration, and dynamic ratios.
+    \item \textbf{Physiological features:} Pupil diameter, eyelid dynamics, and eye geometry measurements.
+    \item \textbf{Blink features:} Rate and duration of blinks during the authentication session.
+\end{itemize}
+
+Table~\ref{tab:features} provides a full description of the extracted features. In total, each 
+authentication session was represented by a feature vector of 113 attributes and the final dataset 
+consists of 238 samples, equally distributed between genuine and impostor classes. 
+
+\begin{table*}[!t]
+\caption{Extracted Feature Set with Feature Counts and Units}
+\label{tab:features}
+\centering
+\renewcommand{\arraystretch}{1.4}
+\scriptsize
+\begin{tabular}{l l c c p{6.75cm}}
+\toprule
+\textbf{Category} & \textbf{Feature} & \textbf{Num. of Feat.} & \textbf{Units} & \textbf{Description} \\
+\midrule
+
+\multirow{13}{*}{Fixation}
+& Screen Fixation Rate & 1 & Hz & Number of fixations per second on the screen region \\
+& Screen Time & 1 & s & Total dwell time on the screen region \\
+& Keyboard Fixation Rate & 1 & Hz & Number of fixations per second on the keyboard region \\
+& Keyboard Time & 1 & s & Total dwell time on the keyboard region \\
+& Transition Rate & 1 & Hz & Number of switches per second between screen and keyboard regions \\
+& Path Length & 1 & px &
+Sum of Euclidean distances between consecutive fixation centroids \\
+& & &
+& \quad $\displaystyle\sum d_i=\sum_{i=1}^{n-1}\sqrt{(x_{i+1}-x_i)^2+(y_{i+1}-y_i)^2}$ \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Dispersion & 5 & px &
+Spatial spread of fixations \\
+& & &
+& \quad $\displaystyle D=[\max(X)-\min(X)]+[\max(Y)-\min(Y)]$ \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Distance & 5 & px &
+Distance between consecutive fixation centroids \\
+& & &
+& \quad $\displaystyle d=\sqrt{(\Delta x)^2+(\Delta y)^2}$ \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Angle & 5 & rad &
+Angle between consecutive fixation vectors \\
+& & &
+& \quad $\displaystyle \theta=\arctan\!\left(\frac{\Delta y}{\Delta x}\right)$ \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Time Gap & 5 & ms &
+Time difference between consecutive fixations \\
+& & &
+& \quad $\displaystyle \Delta t_i=t_{i+1}-t_i$ \\
+
+\midrule
+
+\multirow{8}{*}{Saccade}
+& Saccade Rate & 1 & Hz &
+Total number of saccades per second during the session \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Duration & 5 & ms &
+Duration of each saccade \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Amplitude (px) & 5 & px &
+Pixel distance covered per saccade \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Amplitude ($^\circ$) & 5 & deg &
+Angular distance covered per saccade \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Mean Velocity & 5 & px/s &
+Mean velocity of each saccade \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Peak Velocity & 5 & px/s &
+Peak velocity of each saccade \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Main Sequence Ratio & 5 & s$^{-1}$ &
+Ratio of peak velocity to amplitude \\
+& & &
+& \quad $\displaystyle \text{MSR}=\frac{V_{\text{peak}}}{A}$ \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Q Ratio & 5 & s$^{-1}$ &
+Ratio of peak velocity to mean velocity \\
+& & &
+& \quad $\displaystyle \text{Q}=\frac{V_{\text{peak}}}{V_{\text{mean}}}$ \\
+
+\midrule
+
+\multirow{7}{*}{Physiological}
+& \{Med, Skew, Kurt, CV, MAD\} Pupil Diameter (L+R) & 10 & mm &
+Computed separately for left and right pupil diameters  \\
+& & & & (5 statistics $\times$ 2 eyes) \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Eyelid Aperture (L+R) & 10 & mm &
+Computed separately for left and right eyelid openings  \\
+& & & & (5 statistics $\times$ 2 eyes) \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Upper Eyelid Angle (L+R) & 10 & rad &
+Computed separately for left and right upper eyelid margins  \\
+& & & & relative to the horizontal plane \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Lower Eyelid Angle (L+R) & 10 & rad &
+Computed separately for left and right lower eyelid margins \\
+& & & & relative to the horizontal plane \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Pupil Distance & 5 & mm &
+Distance between left and right pupil centers \\
+& & &
+& \quad $\displaystyle D=\sqrt{(x_r-x_l)^2+(y_r-y_l)^2}$ \\
+
+\midrule
+
+\multirow{2}{*}{Blink}
+& Blink Rate & 1 & Hz &
+Total number of blinks per second during the session \\
+
+& \{Med, Skew, Kurt, CV, MAD\} Blink Duration & 5 & ms &
+Duration of individual blink events \\
+
+\midrule
+\textbf{Total} & & \textbf{113} & & \\
+
+\bottomrule
+\multicolumn{5}{l}{\footnotesize
+$^{\dagger}$ Med = Median; Skew = Skewness; Kurt = Kurtosis;
+CV = Coefficient of Variation $(\sigma/\mu)$;
+MAD = Median Absolute Deviation.}\\
+
+\multicolumn{5}{l}{\footnotesize
+L+R indicates that statistics are computed independently for the left and right eye and concatenated into the feature vector.}
+\end{tabular}
+\end{table*}
+
+
+\subsubsection{Authentication-Classification}
+
+The current authentication setup is a binary classification problem that distinguishes between the genuine user and impostors.
+The proposed authentication system is evaluated through a structured machine learning pipeline 
+comprising five stages: data partitioning, data augmentation, feature selection, model training, and performance evaluation.
+
+\paragraph{Data Partitioning}
+
+The dataset is partitioned into training and testing subsets under a subject-independent scheme. 
+Specifically, impostor sessions from distinct participants are assigned exclusively to either the 
+training or testing set, ensuring that the model is evaluated on impostors it has never encountered 
+during training. The genuine user’s sessions are assigned randomly to the training and test partitions 
+at each seed. Because all genuine sessions originate from a single individual, the split is subject-dependent 
+on the genuine side by construction, whereas impostor identities are assigned exclusively to either partition 
+(subject-independent on the impostor side).
+This design prevents data leakage and reflects a realistic deployment scenario in which the system 
+must generalize to previously unseen impostors.
+
+\paragraph{Data Augmentation}
+
+During training, a Gaussian-noise jitter augmentation is applied exclusively to the training set when the training 
+fraction is 30\% or smaller, i.e., in the low-data regime. For each class separately, three synthetic 
+copies of the training data are generated by adding Gaussian noise scaled to 0.5\% of each feature's class-specific 
+standard deviation, resulting in a 4× expansion of the training set while preserving the original class balance. 
+The primary purpose of this augmentation is to provide the classifier and the cross-validation procedure 
+with a more stable fitting surface when the number of real training sessions is very small, 
+though it is acknowledged that the synthetic copies introduce correlated rather than independent 
+samples and therefore do not substitute for genuinely new subject data. To prevent these correlated 
+copies from inflating the cross-validation estimates used for feature and hyperparameter selection, 
+augmentation is applied within each training fold only, so that a real sample and its synthetic copies 
+are never split across folds.
+
+\paragraph{Feature Selection}
+
+Feature selection is performed using Recursive Feature Elimination (RFE) with a Linear Support Vector Machine as 
+the ranking estimator. Features are ranked and the least informative are discarded iteratively until a target count is reached. 
+The configuration minimizing Equal Error Rate is selected via cross-validation on the training partition 
+and refit on the full training set. Feature-count selection, classifier hyperparameters, and the EER operating 
+threshold are all determined exclusively from the training partition; the test partition is used only for 
+final evaluation, so no test information influences model or threshold selection.
+
+ 
+\begin{table*}[!b]
+\caption{Setting A --- 70/30 Split. Values in \%, mean [95\% bootstrap CI].
+FAR/FRR reported at the EER threshold; AUC higher is better.}
+\label{tab:setting_a}
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{l l l l l l}
+\toprule
+\textbf{Model}
+  & \textbf{EER}
+  & \textbf{FAR}
+  & \textbf{FRR}
+  & \textbf{AUC}
+  & \textbf{FAR @ FRR=1\%} \\
+\midrule
+
+Linear SVM
+  & 0.89 [0.59-1.24]
+  & 1.05 [0.73-1.42]
+  & 0.72 [0.42-1.11]
+  & 99.83 [99.74-99.90]
+  & 1.70 [1.06-2.50] \\
+
+Logistic Regression
+  & 1.23 [0.93-1.58] 
+  & 1.43 [1.08-1.81] 
+  & 1.03 [0.69-1.39] 
+  & 99.78 [99.69-99.86] 
+  & 2.35 [1.69-3.12] \\
+
+RBF SVM
+  & 1.21 [0.88-1.56]
+  & 1.18 [0.83-1.55]
+  & 1.25 [0.89-1.61]
+  & 99.88 [99.83-99.93]
+  & 2.79 [1.86-3.87] \\
+
+Random Forest
+  & 2.52 [2.03-3.07] 
+  & 2.55 [2.02-3.14] 
+  & 2.50 [2.00-3.03] 
+  & 99.64 [99.53-99.74] 
+  & 7.84 [5.83-10.03] \\
+
+\bottomrule
+\multicolumn{6}{l}{%
+  \footnotesize$^{\dagger}$EER: Equal Error Rate;\;
+  FAR: False Acceptance Rate;\;
+  FRR: False Rejection Rate;\;
+  AUC: Area Under the ROC Curve.} \\
+\end{tabular}
+\end{table*}
+
+
+\paragraph{Model Training}
+Four classical classifiers are evaluated --- Logistic Regression, Linear Support Vector Machine, 
+Radial Basis Function Support Vector Machine, and Random Forest --- selected for two reasons: 
+they are widely adopted in the eye-tracking authentication literature (see Section~\ref{subsubsec:classification_methods}),
+and the limited size of the dataset makes more complex deep learning approaches impractical, as they typically 
+require substantially larger amounts of training data to generalize reliably.
+
+To obtain statistically robust performance estimates, the entire procedure is repeated across 100 independently 
+seeded runs per training ratio. Because any single train/test split may yield results that are unrepresentative 
+due to random variation in how sessions are assigned, multiple independent seeds are required to adequately sample 
+the space of possible splits and produce reliable mean and median EER estimates with 95\% bootstrap confidence 
+intervals across runs.
+    
+
+\paragraph{Evaluation Metrics}
+
+Model performance is evaluated using five metrics derived from each classifier's continuous decision scores: Equal Error 
+Rate (EER), False Acceptance Rate (FAR), False Rejection Rate (FRR), Area Under the ROC Curve (AUC), and FAR at a fixed 
+FRR of 1\%. The EER serves as the primary metric and is computed from the ROC curve as the operating point where FAR 
+and FRR are equal, and is also the objective used during hyperparameter tuning, ensuring models are optimized for the 
+same criterion they are evaluated on. FAR and FRR are reported separately at the EER threshold, as the two error 
+types carry different operational costs in an authentication context — false acceptances represent security failures 
+while false rejections represent user inconvenience. AUC provides a threshold-independent measure of ranking quality, 
+useful for discriminating between already strong models. FAR at FRR=1\% represents the most operationally meaningful 
+metric for a second authentication factor: it fixes the rate of genuine user rejections at 1\% and reports the residual
+impostor acceptance rate at that constraint. All metrics are summarized as distributions over the 100 independently 
+seeded runs, reported as mean with 95\% bootstrap confidence intervals, providing both a conservative headline estimate 
+and a robust characterization of performance variability across splits.
+
+
+\section{Results}
+\label{sec:results}
+
+This section presents the experimental results for the two
+evaluation settings defined in Section~\ref{sec:methodology}.
+\textit{Setting~A} provides a reference under a
+conventional 70\%/30\% train/test split.
+\textit{Setting~B} constitutes the primary contribution of this
+work: an evaluation across eleven training-size ratios
+(70\%–10\%), each repeated over 100 independent random seeds,
+designed to characterize system performance under realistic
+enrollment-data scarcity.
+
+Four classifiers are evaluated throughout: Logistic Regression
+(LR), Linear Support Vector Machine (Linear SVM), Radial Basis
+Function Support Vector Machine (RBF SVM), and Random Forest
+(RF).  Performance is reported using five complementary
+biometric authentication metrics: Equal Error Rate (EER), False 
+Acceptance Rate (FAR), False Rejection Rate (FRR), Area
+Under the ROC Curve (AUC), and False Acceptance Rate at a fixed
+False Rejection Rate of 1\% (FAR@FRR\,=\,1\%).  Lower values
+are better for EER, FAR, FRR and FAR@FRR=1\%; higher values are better for
+AUC. All metrics are reported as mean with 95\%
+bootstrap confidence intervals over the 100 seeds.
+
+% ------------------------------------------------------------
+\subsection{Setting A}
+\label{sec:results_a}
+% ------------------------------------------------------------
+
+Setting~A provides a reference under typical supervised-learning conditions. The training set
+contains 83 genuine sessions and all trials from 12 impostor
+participants (162 samples total). The test set contains
+36 genuine sessions and trials from the remaining 6 impostors.
+The feature-selection pipeline reduces the 113-dimensional 
+feature space to a discriminative subset for each model. To account for
+variability introduced by random session assignment, the
+experiment is repeated over 100 independent seeds and results
+are reported as mean [95\% CI].
+
+Table~\ref{tab:setting_a} summarizes the full biometric results
+for all four classifiers. All models achieve very low error rates: 
+mean EER values range from 0.89\% (Linear SVM) to 2.52\% (RF), with AUC exceeding 99.6\% in every case.
+The Linear SVM, Logistic Regression and RBF SVM
+have similar mean EER (0.89 - 1.23\%), indicating that
+at this data volume the linear and nonlinear decision boundaries
+are equally expressive. While the Random Forest is the weakest
+classifier even under this data split ratio, achieving a
+mean FAR@FRR\,=\,1\% of 7.84\%—more than three times the value
+achieved by Linear SVM (1.70\%).
+
+% ------------------------------------------------------------
+\subsection{Setting B}
+\label{sec:results_b}
+% ------------------------------------------------------------
+
+Setting~B is the primary experimental contribution of this work.
+The training ratio is varied from 70\% down to 10\% in steps,
+yielding eleven conditions. At each ratio, 100 independent
+random seeds govern the assignment of genuine sessions and
+impostor users to the training and test samples.
+Table~\ref{tab:training_composition} details the resulting
+sample counts; at the most constrained ratio (10\%), the
+training set contains only 11 genuine trials and 7 sessions
+from a single impostor user. 
+
+\begin{table}[!h]
+  \caption{Setting~B: Training Set Composition per Ratio.
+           $^{*}$Gaussian Noise Augmentation Applied; Total
+           After Augmentation Shown in Final Column.}
+  \label{tab:training_composition}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabular}{ccccc}
+    \toprule
+    \textbf{Train \%} &
+    \makecell{\textbf{Genuine}} &
+    \makecell{\textbf{Impostor}\\\textbf{Sessions}} &
+    \makecell{\textbf{Impostor}\\\textbf{Users}} &
+    \makecell{\textbf{Total}\\\textbf{(after aug.)}} \\
+    \midrule
+    70 & 83 & 79 & 12 & 162 \\
+    60 & 71 & 66 & 10 & 137 \\
+    50 & 59 & 59 &  9 & 118 \\
+    45 & 53 & 52 &  8 & 105 \\
+    40 & 47 & 46 &  7 & 93 \\
+    35 & 41 & 40 &  6 & 81 \\
+    \midrule
+    30$^{*}$ & 35 & 33 &  5 & 272 \\
+    25$^{*}$ & 29 & 27 &  4 & 224 \\
+    20$^{*}$ & 23 & 20 &  3 & 172 \\
+    15$^{*}$ & 17 & 14 &  2 & 124 \\
+    10$^{*}$ & 11 &  7 &  1 & 72 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\Figure[!h](topskip=0pt, botskip=0pt, midskip=0pt)[height=8.5cm, keepaspectratio]{images/eer_vs_trainsize.png}
+{
+Setting B: mean EER (\%) versus training-set size; shaded bands are 95\% bootstrap confidence intervals 
+over 100 seeds (lower is better). Ratios $\leq$30\% use Gaussian noise augmentation.\label{fig:eer_vs_ratio}}
+
+For training ratios of 30\% and
+below, Gaussian noise augmentation is applied symmetrically
+to both classes after splitting, generating three synthetic
+copies per real sample, expanding the training set by
+a factor of four while preserving class balance.
+
+Fig.~\ref{fig:eer_vs_ratio} presents the EER as a function of training size and 
+% Fig.~\ref{fig:auc_vs_ratio} presents the AUC as a function of training size for all four classifiers. 
+Table~\ref{tab:setting_b_full} provides the complete numerical results, for all metrics and ratios. 
+Observations across all metrics and the effect of Gaussian noise augmentation 
+is discussed below.
+
+% Full Setting B results table
+\begin{table*}[!h]
+  \caption{Setting~B: Results (Mean [95\% Bootstrap CI], 100 Seeds).
+           All Values in \%. EER, FAR, FRR, and FAR@FRR\,=\,1\%:
+           Lower Is Better. AUC: Higher Is Better.
+           $^{*}$Gaussian Noise Augmentation Applied.}
+  \label{tab:setting_b_full}
+  \centering
+  \renewcommand{\arraystretch}{1.4}
+  \scriptsize
+  \begin{tabular}{llccccc}
+    \toprule
+\textbf{Train \%} & \textbf{Model} &
+\textbf{EER} & \textbf{FAR} & \textbf{FRR} &
+\textbf{AUC} & \textbf{FAR@FRR\,=\,1\%} \\
+\midrule
+\multirow{4}{*}{70\%}
+  & Linear SVM & 0.89 [0.59--1.24] & 1.05 [0.73--1.42] & 0.72 [0.42--1.11] & 99.83 [99.74--99.90] & 1.70 [1.06--2.50] \\
+  & Logistic Regression & 1.23 [0.93--1.58] & 1.43 [1.08--1.81] & 1.03 [0.69--1.39] & 99.78 [99.69--99.86] & 2.35 [1.69--3.12] \\
+  & RBF SVM & 1.21 [0.88--1.56] & 1.18 [0.83--1.55] & 1.25 [0.89--1.61] & 99.88 [99.83--99.93] & 2.79 [1.86--3.87] \\
+  & Random Forest & 2.52 [2.03--3.07] & 2.55 [2.02--3.14] & 2.50 [2.00--3.03] & 99.64 [99.53--99.74] & 7.84 [5.83--10.03] \\
+\midrule
+\multirow{4}{*}{60\%}
+  & Linear SVM & 1.45 [1.13--1.78] & 1.63 [1.31--1.95] & 1.27 [0.92--1.65] & 99.77 [99.70--99.84] & 2.72 [2.00--3.49] \\
+  & Logistic Regression & 1.79 [1.43--2.18] & 2.05 [1.68--2.44] & 1.54 [1.15--1.96] & 99.68 [99.59--99.77] & 3.79 [2.82--4.85] \\
+  & RBF SVM & 1.37 [1.06--1.71] & 1.27 [0.93--1.63] & 1.48 [1.15--1.83] & 99.85 [99.80--99.89] & 4.70 [3.28--6.29] \\
+  & Random Forest & 2.87 [2.36--3.40] & 2.88 [2.36--3.44] & 2.85 [2.31--3.40] & 99.57 [99.45--99.68] & 9.77 [7.57--12.13] \\
+\midrule
+\multirow{4}{*}{50\%}
+  & Linear SVM & 2.27 [1.82--2.74] & 2.36 [1.92--2.82] & 2.18 [1.70--2.68] & 99.40 [99.20--99.57] & 6.51 [4.83--8.36] \\
+  & Logistic Regression & 2.78 [2.32--3.27] & 2.87 [2.42--3.34] & 2.70 [2.18--3.23] & 99.29 [99.07--99.49] & 7.33 [5.50--9.36] \\
+  & RBF SVM & 2.04 [1.64--2.50] & 1.98 [1.55--2.46] & 2.10 [1.70--2.55] & 99.72 [99.59--99.82] & 7.91 [5.52--10.77] \\
+  & Random Forest & 3.87 [3.28--4.45] & 3.73 [3.14--4.32] & 4.00 [3.40--4.60] & 99.33 [99.16--99.49] & 13.96 [11.17--16.97] \\
+\midrule
+\multirow{4}{*}{45\%}
+  & Linear SVM & 2.37 [1.99--2.75] & 2.46 [2.08--2.84] & 2.27 [1.85--2.70] & 99.43 [99.26--99.59] & 5.47 [4.20--6.93] \\
+  & Logistic Regression & 2.68 [2.26--3.15] & 2.73 [2.31--3.18] & 2.64 [2.18--3.14] & 99.41 [99.22--99.59] & 6.63 [5.12--8.27] \\
+  & RBF SVM & 2.15 [1.75--2.56] & 2.10 [1.68--2.55] & 2.20 [1.82--2.59] & 99.71 [99.62--99.79] & 9.09 [6.78--11.76] \\
+  & Random Forest & 3.56 [3.05--4.10] & 3.45 [2.95--3.98] & 3.67 [3.12--4.23] & 99.25 [99.08--99.41] & 17.96 [14.83--21.12] \\
+\midrule
+\multirow{4}{*}{40\%}
+  & Linear SVM & 3.19 [2.69--3.72] & 3.40 [2.91--3.92] & 2.97 [2.44--3.54] & 98.96 [98.65--99.24] & 8.34 [6.70--10.15] \\
+  & Logistic Regression & 3.24 [2.76--3.73] & 3.36 [2.88--3.86] & 3.11 [2.61--3.65] & 99.02 [98.72--99.28] & 8.97 [7.14--10.99] \\
+  & RBF SVM & 2.47 [2.03--2.94] & 2.50 [2.05--2.98] & 2.44 [1.99--2.93] & 99.63 [99.48--99.75] & 9.58 [7.41--11.95] \\
+  & Random Forest & 4.32 [3.76--4.89] & 4.29 [3.71--4.88] & 4.35 [3.78--4.93] & 99.07 [98.87--99.26] & 20.54 [17.52--23.69] \\
+\midrule
+\multirow{4}{*}{35\%}
+  & Linear SVM & 3.30 [2.83--3.79] & 3.51 [3.03--4.02] & 3.09 [2.62--3.59] & 98.83 [98.54--99.09] & 10.51 [8.80--12.38] \\
+  & Logistic Regression & 3.77 [3.22--4.32] & 3.85 [3.34--4.38] & 3.68 [3.08--4.28] & 98.87 [98.60--99.12] & 11.66 [9.70--13.75] \\
+  & RBF SVM & 2.71 [2.30--3.13] & 2.63 [2.18--3.10] & 2.78 [2.40--3.19] & 99.53 [99.41--99.63] & 13.59 [11.02--16.34] \\
+  & Random Forest & 4.55 [4.10--5.00] & 4.62 [4.17--5.08] & 4.47 [4.00--4.94] & 99.13 [98.98--99.26] & 21.75 [18.56--25.12] \\
+\midrule
+\multirow{4}{*}{30\%$^{*}$}
+  & Linear SVM & 4.32 [3.72--4.95] & 4.48 [3.91--5.06] & 4.15 [3.51--4.83] & 98.48 [98.14--98.79] & 13.20 [11.04--15.46] \\
+  & Logistic Regression & 4.52 [3.98--5.10] & 4.61 [4.05--5.19] & 4.44 [3.89--5.02] & 98.60 [98.31--98.87] & 13.56 [11.42--15.85] \\
+  & RBF SVM & 3.14 [2.74--3.56] & 3.17 [2.75--3.61] & 3.11 [2.71--3.52] & 99.48 [99.36--99.59] & 16.09 [13.39--19.09] \\
+  & Random Forest & 5.35 [4.84--5.87] & 5.46 [4.92--6.01] & 5.25 [4.74--5.75] & 98.79 [98.60--98.97] & 26.83 [23.83--29.97] \\
+\midrule
+\multirow{4}{*}{25\%$^{*}$}
+  & Linear SVM & 5.55 [4.67--6.54] & 5.60 [4.75--6.55] & 5.50 [4.56--6.53] & 97.71 [96.98--98.33] & 16.43 [13.87--19.13] \\
+  & Logistic Regression & 5.41 [4.56--6.37] & 5.46 [4.60--6.43] & 5.37 [4.49--6.34] & 97.67 [96.91--98.32] & 16.80 [14.21--19.46] \\
+  & RBF SVM & 3.84 [3.40--4.28] & 3.84 [3.36--4.30] & 3.84 [3.41--4.28] & 99.23 [99.07--99.39] & 21.60 [17.71--25.67] \\
+  & Random Forest & 6.71 [6.05--7.42] & 6.73 [6.08--7.40] & 6.69 [6.00--7.42] & 98.25 [97.85--98.56] & 33.68 [30.20--37.37] \\
+\midrule
+\multirow{4}{*}{20\%$^{*}$}
+  & Linear SVM & 6.66 [5.74--7.63] & 6.78 [5.87--7.70] & 6.55 [5.58--7.56] & 96.99 [96.28--97.64] & 20.51 [17.49--23.70] \\
+  & Logistic Regression & 6.72 [5.86--7.60] & 6.76 [5.93--7.61] & 6.68 [5.77--7.60] & 97.09 [96.44--97.70] & 21.61 [18.59--24.72] \\
+  & RBF SVM & 4.16 [3.71--4.63] & 4.22 [3.76--4.68] & 4.10 [3.62--4.59] & 99.09 [98.92--99.26] & 25.28 [21.32--29.53] \\
+  & Random Forest & 7.18 [6.48--7.91] & 7.15 [6.43--7.93] & 7.20 [6.53--7.90] & 97.83 [97.42--98.20] & 37.76 [33.90--41.62] \\
+\midrule
+\multirow{4}{*}{15\%$^{*}$}
+  & Linear SVM & 8.72 [7.41--10.16] & 8.85 [7.51--10.30] & 8.59 [7.29--10.02] & 95.04 [93.66--96.26] & 17.89 [15.25--20.89] \\
+  & Logistic Regression & 8.57 [7.27--10.01] & 8.62 [7.33--10.04] & 8.52 [7.18--10.00] & 95.16 [93.76--96.39] & 18.58 [15.97--21.46] \\
+  & RBF SVM & 4.22 [3.74--4.69] & 4.20 [3.71--4.71] & 4.24 [3.75--4.71] & 99.00 [98.82--99.16] & 14.82 [12.20--17.73] \\
+  & Random Forest & 9.11 [8.12--10.22] & 9.09 [8.03--10.26] & 9.14 [8.15--10.23] & 96.55 [95.89--97.16] & 31.29 [28.00--34.48] \\
+\midrule
+\multirow{4}{*}{10\%$^{*}$}
+  & Linear SVM & 15.89 [14.15--17.71] & 15.92 [14.18--17.69] & 15.87 [14.11--17.70] & 88.90 [87.07--90.59] & 32.61 [29.06--36.27] \\
+  & Logistic Regression & 15.94 [14.19--17.72] & 16.00 [14.23--17.80] & 15.88 [14.09--17.68] & 88.86 [87.01--90.59] & 32.73 [29.17--36.46] \\
+  & RBF SVM & 6.82 [6.12--7.57] & 6.77 [6.06--7.53] & 6.87 [6.17--7.62] & 97.57 [97.11--97.99] & 25.70 [22.06--29.60] \\
+  & Random Forest & 13.74 [12.42--15.22] & 14.60 [12.99--16.50] & 12.88 [11.49--14.42] & 92.54 [91.13--93.73] & 42.18 [38.82--45.66] \\
+\bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsubsection{RBF SVM: Robust Performance Under Low Training Data}
+
+RBF SVM is the best-performing classifier at every training ratio on all three 
+independent metrics (EER, AUC, and FAR@FRR=1\%; FAR and FRR coincide with EER at that threshold).
+Critically, its advantage over
+linear models is not constant but grows as
+training data decreases. At 70\% training, RBF SVM and
+Linear SVM achieve similar mean EER (1.21\% - 0.89\%), confirming
+that the kernel provides no additional benefit when data is
+abundant. As the training ratio falls at 30\%, a 1.2
+percentage-point gap opens (3.14\% vs.\ 4.32\%); at 10\%
+training this widens to 9.05 points (6.82\% vs.\ 15.89\%),
+representing a factor-of-two-plus advantage.
+
+This pattern is consistent across all three metrics. AUC
+for RBF SVM remains above 97\% down to 10\% training
+(97.57\%), whereas Linear SVM drops to 88.90\%.
+FAR@FRR\,=\,1\% for RBF SVM at 15\% training is 14.82\%,
+compared to 17.89\% for Linear SVM and 31.29\% for Random
+Forest.
+
+A practically meaningful threshold can be identified at
+approximately 15\% training: below this point all models
+degrade sharply, while above it performance stabilizes.
+At 15\% training, RBF SVM achieves EER\,=\,4.22\%
+[3.74–4.69], corresponding to 17 genuine sessions and
+2 impostor users used in training—a realistic deployment
+scenario.
+
+\subsubsection{Linear SVM and Logistic Regression: Similar Performance}
+
+Across all training ratios from 70\% to 10\%, 
+Linear SVM and Logistic Regression produce closely matched 
+EER values.
+At 50\% training, for example, EER is 2.27\%
+[1.82–2.74] for Linear SVM and 2.78\% [2.32–3.27] for
+Logistic Regression. This convergence indicates that the
+behavioral feature space constructed in this work is
+approximately linearly separable, and that the choice between
+hinge loss and logistic loss does not materially affect
+classification outcome.
+
+\subsubsection{Random Forest: Worst Performing Model}
+
+Random Forest is the worst-performing classifier at every
+training ratio without exception. Even under the most
+favorable conditions (70\% training), RF yields EER\,=\,2.52\%
+compared to 0.89\% and 1.21\% for the SVM models. Under low-data
+conditions this gap becomes a security-critical failure:
+at 10\% training, RF achieves FAR@FRR\,=\,1\% of 42.18\%
+[38.82--45.66], meaning that under a strict security
+operating point, nearly half of all impostor attempts would
+be admitted. This result underscores that tree-based
+methods require substantially more training data to generalize
+effectively.
+
+
+\subsubsection{Effect of Gaussian Noise Augmentation}
+
+Because Gaussian-noise augmentation is applied only at training ratios of 30\% and below, 
+its contribution is isolated by re-running these ratios with augmentation disabled. 
+Table~\ref{tab:augmentation} reports the mean EER [95\% bootstrap CI] over the same 100 seeds for each condition, 
+with the difference between augmented and non-augmented results ($\Delta$) reported in the final column.
+
+\begin{table}[!h]
+\caption{Setting B: effect of Gaussian-noise augmentation on EER (\%), 
+mean [95\% bootstrap CI] over 100 seeds. Only ratios where augmentation is applied ($\leq$30\%) are shown.}
+\label{tab:augmentation}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{llccc}
+\toprule
+\textbf{Ratio} & \textbf{Model} &
+\textbf{Aug.} & \textbf{No Aug.} & $\Delta$ \\
+\midrule
+30\% & Linear SVM          & 4.32 & 4.50 & -0.18 \\
+     & Logistic Regression & 4.52 & 4.82 & -0.30 \\
+     & RBF SVM             & 3.14 & 3.28 & -0.15 \\
+     & Random Forest       & 5.35 & 5.45 & -0.09 \\
+\midrule
+25\% & Linear SVM          & 5.55 & 4.80 & +0.75 \\
+     & Logistic Regression & 5.41 & 5.37 & +0.04 \\
+     & RBF SVM             & 3.84 & 3.86 & -0.02 \\
+     & Random Forest       & 6.71 & 6.24 & +0.47 \\
+\midrule
+20\% & Linear SVM          & 6.66 & 5.95 & +0.71 \\
+     & Logistic Regression & 6.72 & 6.01 & +0.70 \\
+     & RBF SVM             & 4.16 & 3.86 & +0.30 \\
+     & Random Forest       & 7.18 & 6.63 & +0.55 \\
+\midrule
+15\% & Linear SVM          & 8.72 & 8.83 & -0.11 \\
+     & Logistic Regression & 8.57 & 8.61 & -0.04 \\
+     & RBF SVM             & 4.22 & 4.42 & -0.20 \\
+     & Random Forest       & 9.11 & 7.69 & +1.42 \\
+\midrule
+10\% & Linear SVM          & 15.89 & 14.82 & +1.07 \\
+     & Logistic Regression & 15.94 & 14.96 & +0.97 \\
+     & RBF SVM             & 6.82 & 6.63 & +0.19 \\
+     & Random Forest       & 13.74 & 11.38 & +2.36 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Augmentation did not overall improve performance in this setting. 
+The confidence intervals overlap at every ratio, and the mean EER difference is small and favorable in 30\% and 15\%
+but adverse at 20\% and 10\%. 
+This result is interpretable: at extreme low-data conditions, synthetic samples generated within a small 
+and potentially unrepresentative set of real sessions introduce noise rather than meaningful behavioral variation. 
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This study investigated the feasibility of using eye movement and physiological features captured 
+during password entry as a supplementary biometric authentication factor. 
+For the single enrolled user evaluated, the results show that gaze dynamics during credential 
+entry separate the genuine user from impostors who possess the same credential, even under 
+constrained enrollment data, and they provide answers to the research questions posed at the outset.
+
+\textbf{RQ1 — How few enrollment sessions are sufficient to train a reliable eye-tracking-based authentication model?}
+With only 15\% of the data for training (about 17 enrollment sessions from the genuine user and 
+two impostor identities), the RBF SVM reaches a mean EER of 4.22\% [3.74–4.69], degrading far more 
+gracefully than the linear models. For the evaluated user, roughly 17 enrollment sessions therefore 
+suffice. Because the number of distinct impostor identities in training also falls at the lowest ratios, 
+this figure reflects both genuine-enrollment size and impostor diversity rather than enrollment size 
+alone. The 30\% ratio (mean EER = 3.14\%, 35 enrollment sessions) offers a more conservative operating point, 
+trading additional enrollment effort for lower error.
+
+\textbf{RQ2 — Can the system successfully deny access when correct credentials are used?}
+At 30\% training (35 enrollment sessions, five impostor identities), the RBF SVM reaches a mean FAR of 3.17\% 
+[2.75–3.61], indicating that gaze dynamics during credential entry carry enough person-specific information 
+to reject these impostors without any additional user action. In the best case, under Setting A (70\% 
+training), all four models reach a mean FAR at or below 2.55\%, the lowest being the Linear SVM at 1.05\%. 
+These figures characterize zero-effort impostors who do not attempt to imitate the user’s gaze; robustness 
+to adaptive mimicry is left to future work. 
+
+\textbf{RQ3 — Can the system accept genuine login attempts at a low false-rejection rate, ensuring usability?}
+Even at 15\% training, the RBF SVM keeps the mean FRR at 4.24\% [3.75–4.71], so the large majority 
+of the genuine user’s login attempts are accepted; under Setting A the mean FRR lies between 0.72\% 
+(Linear SVM) and 2.50\% (Random Forest). For this user, usability is therefore maintained alongside 
+the security result in RQ2.
+
+Several limitations should be acknowledged. Most importantly, the evaluation is based on a single 
+genuine user enrolling a single credential. This mirrors the per-user nature of the proposed verifier 
+— each deployed user would train a model from their own enrollment data — so the study characterizes 
+one instance of the system; however, it does not estimate between-user variability, and validation 
+across multiple enrolled users is required before population-level claims can be made. The 
+study also uses a fixed, complex 15-character alphanumeric password, which may not represent typical 
+real-world credentials, and the results may not generalize directly to different user populations or 
+hardware configurations. In addition, all sessions were collected within a two-week window and genuine 
+sessions were split randomly rather than temporally, so the reported performance does not capture 
+longitudinal drift in gaze behavior. Finally, the data collection was conducted using a high-frequency eye tracker 
+whose performance may not be reproducible on lower-cost devices. 
+
+Future work should prioritize, first, validation across multiple enrolled users — the step 
+required to move from this single-subject feasibility study to population-level evidence. 
+Second, longitudinal evaluation — in which enrollment and verification are separated in time — 
+should be pursued, since gaze behavior drifts. Beyond these, the pipeline can be extended to real-time operation, 
+evaluated on lower-cost or webcam-based trackers, and applied to alternative entry tasks such as 
+PIN entry or pattern input; the one-class formulations trained only on genuine samples 
+are natural further extensions on the existing data.
+
+Overall, this work provides single-subject feasibility evidence that gaze dynamics and physiological 
+eye features captured during routine credential entry carry highly discriminative, person-specific 
+information, supporting a promising path toward transparent, non-intrusive layers that complement 
+knowledge-based authentication — a path whose population-level value remains to be confirmed across 
+multiple enrolled users.
+
+
+\section*{Acknowledgment}
+The authors used Claude (Anthropic, claude.ai, accessed June 2026) 
+to assist with grammar correction and language refinement in 
+Sections II, IV, V and VI. 
+All scientific content, results, interpretations, and conclusions were 
+generated solely by the authors. The authors take full responsibility for the 
+integrity of the work.
+
+\section*{Author Contributions}
+O. Koutroumpas designed the experimental protocol, 
+collected and analyzed the data, and drafted the 
+manuscript. C. Fidas supervised the research, provided 
+critical feedback, and revised the manuscript.
+
+\section*{Conflict of Interest Statement}
+The authors declare no conflict of interest.
+
+\section*{Privacy and Ethics Statement}
+All study procedures involving human participants were reviewed and approved by 
+the Research Ethics Committee of the University of Patras. 
+Written informed consent was obtained from all participants before data collection. 
+Direct identifiers were not stored with the gaze data, and all analyses were performed 
+on de-identified datasets; participants consented to the collection and public release 
+of these de-identified eye-tracking data. We note that gaze and ocular dynamics are 
+themselves person-identifying, so the data are de-identified rather than fully anonymous.
+The participant whose photograph appears in Figs.~\ref{fig:subject} gave separate written consent for the publication of their image.
+Participants were adults recruited from the university campus. Demographic information
+—including age and gender—was collected only for the purpose of documenting 
+sample diversity and was not used in any part of model training or evaluation.
+
+\section*{Data Availability Statement}
+In alignment with open-science principles, the code and 
+data required to reproduce all results are publicly available.
+The repository is hosted on GitHub%
+\footnote{\url{https://github.com/orestis-koutroumpas/eye-tracking-authentication}}
+and an immutable snapshot is archived on Zenodo at
+\mbox{\url{https://doi.org/10.5281/zenodo.20687670}}.
+The code is released under the \texttt{MIT} license.
+
+\EOD
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{images/orestis.png}}]{Orestis Koutroumpas}
+received the Diploma degree in Electrical and Computer Engineering from the University of Patras,
+Greece, in 2026. His research interests include biometric authentication, eye tracking, and
+machine learning.
+\end{IEEEbiography}
+ 
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{images/fidas.png}}]{Christos Fidas}
+received the Diploma degree in electrical and computer engineering and the Ph.D. degree in information systems from
+the University of Patras, Greece. He is currently an Associate Professor with the Department of Electrical and Computer 
+Engineering, University of Patras, and an Expert Member of the International Federation for Information Processing
+(IFIP) on the TC-13 Human-Computer Interaction Group. His research interests include information systems, emphasizing 
+human–computer interaction, usable-security, and cultural heritage. He has an extensive publication record in reputable
+scientific journals and conferences, has been granted a patent, and has received several scientific awards and research 
+grants for his contributions to the field. For more information, visit the link (http://cfidas.info).
+\end{IEEEbiography}
+
+\end{document}
